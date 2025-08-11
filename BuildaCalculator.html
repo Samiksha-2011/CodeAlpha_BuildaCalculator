@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Basic Calculator</title>
+<style>
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    background: #282c34;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    margin: 0;
+  }
+
+  .calculator {
+    background: #1e2228;
+    border-radius: 12px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.6);
+    width: 320px;
+    padding: 20px;
+    color: white;
+  }
+
+  .display {
+    background: #121416;
+    border-radius: 8px;
+    padding: 20px;
+    font-size: 2.2rem;
+    text-align: right;
+    margin-bottom: 20px;
+    min-height: 50px;
+    overflow-x: auto;
+    word-wrap: break-word;
+  }
+
+  .buttons {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 15px;
+  }
+
+  button {
+    background: #2d323b;
+    border: none;
+    border-radius: 8px;
+    color: white;
+    font-size: 1.5rem;
+    padding: 18px 0;
+    cursor: pointer;
+    box-shadow: 0 4px #21252b;
+    transition: background-color 0.2s ease;
+    user-select: none;
+  }
+
+  button:hover {
+    background-color: #3a4050;
+  }
+
+  button:active {
+    box-shadow: none;
+    transform: translateY(2px);
+  }
+
+  button.operator {
+    background-color: #ff9500;
+    color: white;
+    box-shadow: 0 4px #cc7a00;
+  }
+
+  button.operator:hover {
+    background-color: #e08600;
+  }
+
+  button.operator:active {
+    box-shadow: none;
+    transform: translateY(2px);
+  }
+
+  button.clear {
+    background-color: #ff3b30;
+    box-shadow: 0 4px #cc2e27;
+  }
+
+  button.clear:hover {
+    background-color: #e02b1f;
+  }
+
+  button.clear:active {
+    box-shadow: none;
+    transform: translateY(2px);
+  }
+
+  button.zero {
+    grid-column: span 2;
+  }
+
+  /* Scrollbar for display if needed */
+  .display::-webkit-scrollbar {
+    height: 6px;
+  }
+
+  .display::-webkit-scrollbar-track {
+    background: #121416;
+  }
+
+  .display::-webkit-scrollbar-thumb {
+    background-color: #555;
+    border-radius: 3px;
+  }
+
+</style>
+</head>
+<body>
+
+<div class="calculator" role="application" aria-label="Calculator">
+  <div class="display" id="display" aria-live="polite" aria-atomic="true">0</div>
+  <div class="buttons">
+    <button class="clear" id="clear">C</button>
+    <button id="backspace" title="Backspace">⌫</button>
+    <button class="operator" data-op="/">÷</button>
+    <button class="operator" data-op="*">×</button>
+
+    <button data-num="7">7</button>
+    <button data-num="8">8</button>
+    <button data-num="9">9</button>
+    <button class="operator" data-op="-">−</button>
+
+    <button data-num="4">4</button>
+    <button data-num="5">5</button>
+    <button data-num="6">6</button>
+    <button class="operator" data-op="+">+</button>
+
+    <button data-num="1">1</button>
+    <button data-num="2">2</button>
+    <button data-num="3">3</button>
+    <button id="equals" class="operator">=</button>
+
+    <button data-num="0" class="zero">0</button>
+    <button data-num=".">.</button>
+  </div>
+</div>
+
+<script>
+  const display = document.getElementById('display');
+  const buttons = document.querySelectorAll('.buttons button');
+  let expression = '';
+
+  function updateDisplay() {
+    display.textContent = expression || '0';
+  }
+
+  // Sanitize and evaluate expression safely
+  function calculate(expr) {
+    // Replace × and ÷ symbols if present (shouldn't be since we use * and / in expression)
+    expr = expr.replace(/×/g, '*').replace(/÷/g, '/');
+
+    try {
+      // Evaluate using Function constructor (safe enough for controlled input)
+      // Limit to digits, operators, dots, and parentheses
+      if (/^[0-9+\-*/.() ]*$/.test(expr)) {
+        let result = Function(`"use strict";return (${expr})`)();
+        // Handle float precision and large numbers
+        if (typeof result === 'number') {
+          result = +result.toFixed(10);
+        }
+        return result;
+      }
+      return 'Error';
+    } catch {
+      return 'Error';
+    }
+  }
+
+  // Add character to expression with input validation
+  function addToExpression(char) {
+    const lastChar = expression.slice(-1);
+
+    // Prevent multiple operators in a row (except minus for negative numbers)
+    const operators = ['+', '-', '*', '/'];
+
+    if (operators.includes(char)) {
+      if (expression === '' && char !== '-') {
+        // Don't start with +, * or /
+        return;
+      }
+      if (operators.includes(lastChar) && !(char === '-' && lastChar !== '-')) {
+        // Replace last operator with new one (except minus after other operator)
+        expression = expression.slice(0, -1);
+      }
+    }
+
+    if (char === '.') {
+      // Prevent multiple dots in one number segment
+      const parts = expression.split(/[\+\-\*\/]/);
+      if (parts[parts.length - 1].includes('.')) {
+        return;
+      }
+      if (expression === '' || operators.includes(lastChar)) {
+        // Add '0' before '.' if starting a new number with decimal
+        char = '0.';
+      }
+    }
+
+    expression += char;
+  }
+
+  buttons.forEach(button => {
+    button.addEventListener('click', () => {
+      if (button.id === 'clear') {
+        expression = '';
+        updateDisplay();
+      } else if (button.id === 'backspace') {
+        expression = expression.slice(0, -1);
+        updateDisplay();
+      } else if (button.id === 'equals') {
+        const result = calculate(expression);
+        expression = (result === 'Error') ? '' : String(result);
+        updateDisplay();
+      } else if (button.dataset.num) {
+        addToExpression(button.dataset.num);
+        updateDisplay();
+      } else if (button.dataset.op) {
+        addToExpression(button.dataset.op);
+        updateDisplay();
+      }
+    });
+  });
+
+  // Keyboard support
+  window.addEventListener('keydown', e => {
+    const allowedKeys = '0123456789+-*/.';
+    if (allowedKeys.includes(e.key)) {
+      e.preventDefault();
+      addToExpression(e.key);
+      updateDisplay();
+    } else if (e.key === 'Enter' || e.key === '=') {
+      e.preventDefault();
+      const result = calculate(expression);
+      expression = (result === 'Error') ? '' : String(result);
+      updateDisplay();
+    } else if (e.key === 'Backspace') {
+      e.preventDefault();
+      expression = expression.slice(0, -1);
+      updateDisplay();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      expression = '';
+      updateDisplay();
+    }
+  });
+
+  updateDisplay();
+</script>
+
+</body>
+</html>
